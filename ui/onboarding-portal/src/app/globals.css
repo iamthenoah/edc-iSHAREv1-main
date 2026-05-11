@@ -1,0 +1,105 @@
+@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;500;600;700&family=Source+Sans+3:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    @apply scroll-smooth;
+  }
+  
+  body {
+    @apply font-sans text-navy-900 antialiased;
+    background: linear-gradient(135deg, #f0f4f8 0%, #ffffff 50%, #f6f9f7 100%);
+    min-height: 100vh;
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    @apply font-serif;
+  }
+
+  /* Custom scrollbar */
+  ::-webkit-scrollbar {
+    width: 8px;
+  }
+  
+  ::-webkit-scrollbar-track {
+    @apply bg-navy-100;
+  }
+  
+  ::-webkit-scrollbar-thumb {
+    @apply bg-navy-300 rounded-full;
+  }
+  
+  ::-webkit-scrollbar-thumb:hover {
+    @apply bg-navy-400;
+  }
+}
+
+@layer components {
+  .input-field {
+    @apply w-full px-4 py-3 bg-white border-2 border-navy-200 rounded-lg 
+           font-sans text-navy-900 placeholder:text-navy-400
+           focus:outline-none focus:border-gold-500 focus:ring-2 focus:ring-gold-200
+           transition-all duration-200;
+  }
+
+  .btn-primary {
+    @apply px-6 py-3 bg-navy-800 text-white font-semibold rounded-lg
+           hover:bg-navy-900 focus:outline-none focus:ring-4 focus:ring-navy-300
+           transition-all duration-200 transform hover:scale-[1.02] active:scale-[0.98];
+  }
+
+  .btn-secondary {
+    @apply px-6 py-3 bg-white border-2 border-navy-300 text-navy-700 font-semibold rounded-lg
+           hover:bg-navy-50 hover:border-navy-400 focus:outline-none focus:ring-4 focus:ring-navy-200
+           transition-all duration-200;
+  }
+
+  .btn-success {
+    @apply px-6 py-3 bg-sage-600 text-white font-semibold rounded-lg
+           hover:bg-sage-700 focus:outline-none focus:ring-4 focus:ring-sage-300
+           transition-all duration-200;
+  }
+
+  .btn-danger {
+    @apply px-6 py-3 bg-red-600 text-white font-semibold rounded-lg
+           hover:bg-red-700 focus:outline-none focus:ring-4 focus:ring-red-300
+           transition-all duration-200;
+  }
+
+  .card {
+    @apply bg-white rounded-2xl shadow-lg shadow-navy-200/50 border border-navy-100/50
+           backdrop-blur-sm;
+  }
+
+  .status-badge {
+    @apply inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-sm font-medium;
+  }
+
+  .checkbox-custom {
+    @apply w-5 h-5 rounded border-2 border-navy-300 
+           checked:bg-gold-500 checked:border-gold-500
+           focus:ring-2 focus:ring-gold-200 focus:ring-offset-0
+           transition-colors duration-200;
+  }
+}
+
+/* Subtle pattern overlay */
+.pattern-overlay {
+  background-image: 
+    radial-gradient(circle at 25% 25%, rgba(230, 184, 0, 0.03) 0%, transparent 50%),
+    radial-gradient(circle at 75% 75%, rgba(16, 42, 67, 0.03) 0%, transparent 50%);
+}
+
+/* Certificate seal animation */
+@keyframes seal-rotate {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+
+.seal-glow {
+  box-shadow: 0 0 30px rgba(230, 184, 0, 0.3), 0 0 60px rgba(230, 184, 0, 0.1);
+}
+

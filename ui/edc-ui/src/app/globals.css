@@ -1,0 +1,45 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    /* Light theme colors */
+    --color-background: 255 255 255; /* white */
+    --color-foreground: 15 23 42; /* slate-900 */
+    --color-surface: 248 250 252; /* slate-50 */
+    --color-elevated: 255 255 255; /* white */
+    --color-border: 226 232 240; /* slate-200 */
+    --color-muted: 100 116 139; /* slate-500 */
+  }
+
+  .dark {
+    /* Dark theme colors */
+    --color-background: 2 6 23; /* slate-950 */
+    --color-foreground: 248 250 252; /* slate-50 */
+    --color-surface: 15 23 42; /* slate-900 */
+    --color-elevated: 30 41 59; /* slate-800 */
+    --color-border: 51 65 85; /* slate-700 */
+    --color-muted: 148 163 184; /* slate-400 */
+  }
+
+  * {
+    transition: background-color 200ms ease-in-out, color 200ms ease-in-out,
+      border-color 200ms ease-in-out;
+  }
+
+  html {
+    background-color: rgb(var(--color-background));
+    color: rgb(var(--color-foreground));
+  }
+
+  body {
+    @apply min-h-screen antialiased;
+    background-color: rgb(var(--color-background));
+    color: rgb(var(--color-foreground));
+  }
+
+  a {
+    @apply text-sky-500 underline underline-offset-4 hover:text-sky-600 dark:text-sky-400 dark:hover:text-sky-300;
+  }
+}

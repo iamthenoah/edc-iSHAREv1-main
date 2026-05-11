@@ -1,0 +1,84 @@
+#!/bin/bash
+#
+# Smart pre-push hook for Eclipse EDC Participant Agent
+# - Skips when no relevant source changes are being pushed
+# - Can be bypassed via env var or --no-verify
+# - Runs checks only when necessary
+#
+
+set -euo pipefail
+
+echo "🚀 Running pre-push checks..."
+
+# Bypass via environment variable
+if [[ "${SKIP_PRE_PUSH:-}" == "true" ]]; then
+  echo "⏭️  SKIP_PRE_PUSH=true set, skipping pre-push checks."
+  exit 0
+fi
+
+# Ensure we're inside a git repository
+if ! git rev-parse --is-inside-work-tree > /dev/null 2>&1; then
+  echo "❌ Not in a git repository"
+  exit 1
+fi
+
+# Read refs from stdin: <local_ref> <local_sha> <remote_ref> <remote_sha>
+changed_files=()
+while read -r local_ref local_sha remote_ref remote_sha; do
+  # If nothing on stdin (some clients), break
+  [[ -z "${local_ref:-}" && -z "${local_sha:-}" && -z "${remote_ref:-}" && -z "${remote_sha:-}" ]] && break
+
+  # Determine commit range being pushed
+  if [[ -n "${remote_sha:-}" && "${remote_sha}" != "0000000000000000000000000000000000000000" ]]; then
+    range="${remote_sha}..${local_sha}"
+  else
+    range="${local_sha}"
+  fi
+
+  while IFS= read -r f; do
+    changed_files+=("$f")
+  done < <(git diff --name-only "$range")
+done
+
+# Fallback if no refs were provided on stdin
+if [[ ${#changed_files[@]} -eq 0 ]]; then
+  # Compare against upstream if available, otherwise last commit
+  if upstream=$(git rev-parse --abbrev-ref --symbolic-full-name @{u} 2>/dev/null); then
+    while IFS= read -r f; do
+      changed_files+=("$f")
+    done < <(git diff --name-only "$upstream..HEAD" || true)
+  else
+    while IFS= read -r f; do
+      changed_files+=("$f")
+    done < <(git diff --name-only HEAD~1..HEAD || true)
+  fi
+fi
+
+# Filter for relevant files (Java and Gradle/Kotlin build scripts)
+needs_checks=false
+for f in "${changed_files[@]}"; do
+  if [[ "$f" =~ \.java$ || "$f" =~ \.kt$ || "$f" == build.gradle || "$f" =~ \.gradle$ || "$f" =~ \.kts$ ]]; then
+    needs_checks=true
+    break
+  fi
+done
+
+if [[ "$needs_checks" != true ]]; then
+  echo "✅ No relevant source changes in push. Skipping checks."
+  exit 0
+fi
+
+echo "🧪 Running tests (affected modules will be built by Gradle)..."
+./gradlew test
+
+echo "🔍 Running Checkstyle..."
+./gradlew checkstyleMain checkstyleTest
+
+echo "🎨 Verifying code formatting..."
+./gradlew spotlessCheck
+
+echo "🔨 Building project (no tests)..."
+./gradlew build -x test
+
+echo "✅ Pre-push checks passed! Safe to push."
+exit 0

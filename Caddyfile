@@ -1,0 +1,229 @@
+{
+	# Turn on the local CA automatically for every non-public hostname
+	local_certs
+}
+
+# ── public host names (also work inside the network) ──────────────
+pa0.test {
+	# Identity API
+	handle /api/identity/* {
+		reverse_proxy pa0:8087
+	}
+
+	# STS API
+	handle /api/sts/* {
+		reverse_proxy pa0:8088
+	}
+
+	# Credentials API
+	handle /api/credentials/* {
+		reverse_proxy pa0:8089
+	}
+
+	# Issuance API
+	handle /api/issuance/* {
+		reverse_proxy pa0:8090
+	}
+
+	# Issuer Admin API
+	handle /api/issueradmin/* {
+		reverse_proxy pa0:8091
+	}
+
+	# Management API
+	handle /api/management/* {
+		reverse_proxy pa0:8081
+	}
+
+	# Protocol API
+	handle /api/dsp/* {
+		reverse_proxy pa0:8082
+	}
+
+	# Control API
+	handle /api/control/* {
+		reverse_proxy pa0:8083
+	}
+
+	# Catalog API
+	handle /api/catalog/* {
+		reverse_proxy pa0:8084
+	}
+
+	# Version API
+	handle /api/version/* {
+		reverse_proxy pa0:8085
+	}
+
+	# iSHARE API
+	handle /api/ishare/* {
+		reverse_proxy pa0:8100
+	}
+
+	# Public API
+	handle /api/public {
+		reverse_proxy pa0:11001
+	}
+
+	handle /api/public/* {
+		reverse_proxy pa0:11001
+	}
+
+	# Status List API
+	handle /statuslist/* {
+		reverse_proxy pa0:8092
+	}
+
+	# Main API (catch-all for remaining /api paths)
+	handle /api/* {
+		reverse_proxy pa0:8080
+	}
+
+	# DID endpoint (catch-all for everything else)
+	handle /* {
+		reverse_proxy pa0:8086
+	}
+}
+
+pa1.test {
+	# Identity API
+	handle /api/identity/* {
+		reverse_proxy pa1:8087
+	}
+
+	# STS API
+	handle /api/sts/* {
+		reverse_proxy pa1:8088
+	}
+
+	# Credentials API
+	handle /api/credentials/* {
+		reverse_proxy pa1:8089
+	}
+
+	# Issuance API
+	handle /api/issuance/* {
+		reverse_proxy pa1:8090
+	}
+
+	# Issuer Admin API
+	handle /api/issueradmin/* {
+		reverse_proxy pa1:8091
+	}
+
+	# Management API
+	handle /api/management/* {
+		reverse_proxy pa1:8081
+	}
+
+	# Protocol API
+	handle /api/dsp/* {
+		reverse_proxy pa1:8082
+	}
+
+	# Control API
+	handle /api/control/* {
+		reverse_proxy pa1:8083
+	}
+
+	# Catalog API
+	handle /api/catalog/* {
+		reverse_proxy pa1:8084
+	}
+
+	# Version API
+	handle /api/version/* {
+		reverse_proxy pa1:8085
+	}
+
+	# iSHARE API
+	handle /api/ishare/* {
+		reverse_proxy pa1:8100
+	}
+
+	# Public API
+	handle /api/public {
+		reverse_proxy pa1:11001
+	}
+
+	handle /api/public/* {
+		reverse_proxy pa1:11001
+	}
+
+	# Status List API
+	handle /statuslist/* {
+		reverse_proxy pa1:8092
+	}
+
+	# Main API (catch-all for remaining /api paths)
+	handle /api/* {
+		reverse_proxy pa1:8080
+	}
+
+	# DID endpoint (catch-all for everything else)
+	handle /* {
+		reverse_proxy pa1:8086
+	}
+}
+
+console.pa1.test {
+	# PA1 Management Console UI
+	reverse_proxy pa1-ui:3000
+}
+
+onboarding.test {
+	# iSHARE Framework Compliance Onboarding Portal
+	reverse_proxy onboarding-portal:3000
+}
+
+issuer.test {
+	# Identity API
+	handle /api/identity/* {
+		reverse_proxy issuer:8087
+	}
+
+	# STS API
+	handle /api/sts/* {
+		reverse_proxy issuer:8088
+	}
+
+	# Credentials API
+	handle /api/credentials/* {
+		reverse_proxy issuer:8089
+	}
+
+	# Issuance API
+	handle /api/issuance/* {
+		reverse_proxy issuer:8090
+	}
+
+	# Issuer Admin API
+	handle /api/issueradmin/* {
+		reverse_proxy issuer:8091
+	}
+
+	# Management API
+	handle /api/management/* {
+		reverse_proxy issuer:8081
+	}
+
+	# Protocol API
+	handle /api/dsp/* {
+		reverse_proxy issuer:8082
+	}
+
+	# Status List API
+	handle /statuslist/* {
+		reverse_proxy issuer:8092
+	}
+
+	# Main API
+	handle /api/* {
+		reverse_proxy issuer:8080
+	}
+
+	# DID endpoint
+	handle /* {
+		reverse_proxy issuer:8086
+	}
+}

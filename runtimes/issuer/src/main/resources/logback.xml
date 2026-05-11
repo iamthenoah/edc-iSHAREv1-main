@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<configuration>
+    <!-- Console appender with a cleaner format -->
+    <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
+        <encoder>
+            <pattern>%d{HH:mm:ss.SSS} [%thread] %-5level %logger{36} - %msg%n</pattern>
+        </encoder>
+    </appender>
+    
+    <!-- Set specific loggers to INFO or WARN to reduce verbosity -->
+    
+    <!-- Jetty logging - very verbose at DEBUG, set to INFO -->
+    <logger name="org.eclipse.jetty" level="INFO"/>
+    
+    <!-- EDC specific loggers -->
+    <logger name="org.eclipse.edc" level="INFO"/>
+    
+    <!-- iSHARE specific loggers -->
+    <logger name="eu.ishare" level="INFO"/>
+    
+    <!-- HTTP client logging -->
+    <logger name="org.apache.http" level="INFO"/>
+    
+    <!-- Other common verbose libraries -->
+    <logger name="org.hibernate" level="WARN"/>
+    <logger name="com.zaxxer.hikari" level="WARN"/>
+    
+    <!-- Root logger - default level for all other loggers -->
+    <root level="INFO">
+        <appender-ref ref="CONSOLE"/>
+    </root>
+</configuration>
+

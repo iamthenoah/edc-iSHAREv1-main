@@ -1,0 +1,219 @@
+
+services:
+  # ───────────────────────────────────────────────────────── CADDY
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile
+      - caddy_data:/data           # cert store & local CA
+    networks:
+      proxy:
+        aliases:                   # make these names resolve to Caddy INSIDE the net
+          - pa0.test
+          - pa1.test
+          - issuer.test
+          - console.pa1.test
+          - onboarding.test
+
+  # ───────────────────────────────────────────────────────── HASHICORP VAULT
+  vault:
+    image: hashicorp/vault:1.20
+    restart: unless-stopped
+    ports:
+      - "8200:8200"
+    volumes:
+      - vault_data:/vault/file
+    networks: [proxy]
+    environment:
+      VAULT_ADDR: http://0.0.0.0:8200
+      VAULT_API_ADDR: http://0.0.0.0:8200
+      VAULT_CLUSTER_ADDR: https://0.0.0.0:8201
+      VAULT_DEV_ROOT_TOKEN_ID: supersecret
+      VAULT_DEV_LISTEN_ADDRESS: 0.0.0.0:8200
+      VAULT_DEV_DISABLE_MLOCK: true
+    cap_add:
+      - IPC_LOCK
+    command: ["vault", "server", "-dev", "-dev-root-token-id=supersecret", "-dev-listen-address=0.0.0.0:8200"]
+    healthcheck:
+      test: ["CMD", "vault", "status"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  # ───────────────────────────────────────────────────────── EDC INIT (Unified initialization)
+  edc-init:
+    image: alpine:latest
+    networks: [proxy]
+    volumes:
+      - ./resources/scripts:/scripts:ro
+      - ./resources/credentials:/credentials:ro
+    environment:
+      # Vault configuration
+      VAULT_URL: http://vault:8200
+      VAULT_TOKEN: supersecret
+      CREDENTIALS_DIR: /credentials
+      # EDC service URLs
+      PA0_BASE_URL: https://pa0.test
+      PA1_BASE_URL: https://pa1.test
+      ISSUER_BASE_URL: https://issuer.test
+      # API credentials
+      PA0_API_KEY: cGEw.c3VwZXItc2VjcmV0LWtleQo=
+      PA1_API_KEY: cGEx.c3VwZXItc2VjcmV0LWtleQo=
+      ISSUER_API_KEY: aXNzdWVy.c3VwZXItc2VjcmV0LWtleQo=
+      MGMT_API_KEY: password
+      # Initialization options
+      SKIP_DEMO_SEED: ${SKIP_DEMO_SEED:-false}  # Set to 'true' to skip demo assets
+      INIT_TIMEOUT: ${INIT_TIMEOUT:-300}        # Max wait time for services (seconds)
+    depends_on:
+      - vault
+      - pa0
+      - pa1
+      - issuer
+    command: >
+      sh -c "apk add --no-cache bash curl jq &&
+             /scripts/init/init-orchestrator.sh"
+    restart: "no"
+
+  # ───────────────────────────────────────────────────────── PARTICIPANT AGENT 0 (Provider)
+  pa0:
+    build:
+      context: .
+      dockerfile: runtimes/embedded/src/main/docker/Dockerfile
+      args:
+        JAR: runtimes/embedded/build/libs/embedded.jar
+    restart: unless-stopped
+    networks: [proxy]
+    ports:
+      - "${PA0_DEBUG_PORT:-5005}:5005"  # JVM debug port
+    volumes:
+      - ./resources/configurations:/app/resources/configurations:ro
+      - ./resources/scripts:/app/resources/scripts:ro
+      - caddy_data:/caddy-ca:ro    # trust Caddy's root CA
+    environment:
+      SSL_CERT_FILE: /caddy-ca/pki/authorities/local/root.crt
+      PA0_DEBUG_ENABLED: ${PA0_DEBUG_ENABLED:-false}
+    entrypoint: ["/app/resources/scripts/import-ca.sh"]
+    command: ["sh", "-c", "if [ \"$$PA0_DEBUG_ENABLED\" = \"true\" ]; then exec java -agentlib:jdwp=transport=dt_socket,server=y,suspend=y,address=*:5005 -Dedc.fs.config=/app/resources/configurations/pa0-configuration.properties -Djava.security.egd=file:/dev/urandom -jar edc.jar; else exec java -Dedc.fs.config=/app/resources/configurations/pa0-configuration.properties -Djava.security.egd=file:/dev/urandom -jar edc.jar; fi"]
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "http://localhost:8080/api/check/health"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  # ───────────────────────────────────────────────────────── PARTICIPANT AGENT 1 (Consumer)
+  pa1:
+    build:
+      context: .
+      dockerfile: runtimes/embedded/src/main/docker/Dockerfile
+      args:
+        JAR: runtimes/embedded/build/libs/embedded.jar
+    restart: unless-stopped
+    networks: [proxy]
+    ports:
+      - "${PA1_DEBUG_PORT:-5006}:5005"  # JVM debug port
+    volumes:
+      - ./resources/configurations:/app/resources/configurations:ro
+      - ./resources/scripts:/app/resources/scripts:ro
+      - caddy_data:/caddy-ca:ro    # trust Caddy's root CA
+    environment:
+      SSL_CERT_FILE: /caddy-ca/pki/authorities/local/root.crt
+      PA1_DEBUG_ENABLED: ${PA1_DEBUG_ENABLED:-false}
+    depends_on:
+      - vault
+    entrypoint: ["/app/resources/scripts/import-ca.sh"]
+    command: ["sh", "-c", "if [ \"$$PA1_DEBUG_ENABLED\" = \"true\" ]; then exec java -agentlib:jdwp=transport=dt_socket,server=y,suspend=y,address=*:5005 -Dedc.fs.config=/app/resources/configurations/pa1-configuration.properties -Djava.security.egd=file:/dev/urandom -jar edc.jar; else exec java -Dedc.fs.config=/app/resources/configurations/pa1-configuration.properties -Djava.security.egd=file:/dev/urandom -jar edc.jar; fi"]
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "http://localhost:8080/api/check/health"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  # ───────────────────────────────────────────────────────── CREDENTIAL ISSUER
+  issuer:
+    build:
+      context: .
+      dockerfile: runtimes/issuer/src/main/docker/Dockerfile
+      args:
+        JAR: runtimes/issuer/build/libs/issuer.jar
+    restart: unless-stopped
+    networks: [proxy]
+    ports:
+      - "${ISSUER_DEBUG_PORT:-5007}:5005"  # JVM debug port
+    volumes:
+      - ./resources/configurations:/app/resources/configurations:ro
+      - ./resources/scripts:/app/resources/scripts:ro
+      - caddy_data:/caddy-ca:ro
+    environment:
+      SSL_CERT_FILE: /caddy-ca/pki/authorities/local/root.crt
+      ISSUER_DEBUG_ENABLED: ${ISSUER_DEBUG_ENABLED:-false}
+    depends_on:
+      - vault
+    entrypoint: ["/app/resources/scripts/import-ca.sh"]
+    command: ["sh", "-c", "if [ \"$$ISSUER_DEBUG_ENABLED\" = \"true\" ]; then exec java -agentlib:jdwp=transport=dt_socket,server=y,suspend=y,address=*:5005 -Dedc.fs.config=/app/resources/configurations/issuer-configuration.properties -Djava.security.egd=file:/dev/urandom -jar edc.jar; else exec java -Dedc.fs.config=/app/resources/configurations/issuer-configuration.properties -Djava.security.egd=file:/dev/urandom -jar edc.jar; fi"]
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "http://localhost:8080/api/check/health"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  # ───────────────────────────────────────────────────────── PA1 CONSOLE UI
+  pa1-ui:
+    build:
+      context: ./ui/edc-ui
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    networks: [proxy]
+    volumes:
+      - caddy_data:/caddy-ca:ro    # trust Caddy's root CA
+    environment:
+      # Management API configuration
+      MGMT_API_BASE_URL: https://pa1.test/api/management
+      MGMT_API_KEY: password
+      # iSHARE API configuration
+      ISHARE_API_BASE: https://pa1.test/api/ishare
+      ISHARE_API_KEY: password
+      # Counterparty defaults (PA0 as provider)
+      COUNTERPARTY_ADDRESS: https://pa0.test/api/dsp
+      COUNTERPARTY_ID: did:web:pa0.test
+      # Disable TLS verification for local Caddy certificates (dev only)
+      # TODO: Copy CA cert to a location readable by nextjs user for production
+      NODE_TLS_REJECT_UNAUTHORIZED: 0
+    depends_on:
+      - pa1
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://127.0.0.1:3000"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  # ───────────────────────────────────────────────────────── ONBOARDING PORTAL
+  onboarding-portal:
+    build:
+      context: ./ui/onboarding-portal
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    networks: [proxy]
+    environment:
+      NODE_ENV: production
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://127.0.0.1:3000"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+volumes:
+  caddy_data:
+  vault_data:
+
+networks:
+  proxy:               # single private bridge for everything

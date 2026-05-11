@@ -1,0 +1,61 @@
+#!/bin/bash
+#
+# Pre-commit hook for Eclipse EDC Participant Agent
+# Runs Spotless formatting and basic checks before commit
+#
+
+set -e
+
+echo "🔍 Running pre-commit checks..."
+
+# Check if we're in a git repository
+if ! git rev-parse --is-inside-work-tree > /dev/null 2>&1; then
+    echo "❌ Not in a git repository"
+    exit 1
+fi
+
+# Get list of staged Java and Kotlin script files
+STAGED_FILES=$(git diff --cached --name-only --diff-filter=ACM | grep -E '\.(java|kts)$' || true)
+
+if [ -z "$STAGED_FILES" ]; then
+    echo "✅ No Java/Kotlin build files staged for commit"
+    exit 0
+fi
+
+echo "📝 Found staged files:"
+echo "$STAGED_FILES"
+
+# Run Spotless apply on staged files only
+echo "🎨 Running Spotless formatting on staged files..."
+./gradlew -PspotlessFiles="$STAGED_FILES" spotlessApply
+
+# Revert any unintended changes outside the staged set
+CHANGED_AFTER=$(git diff --name-only)
+if [ -n "$CHANGED_AFTER" ]; then
+  TO_REVERT=()
+  while IFS= read -r f; do
+    if ! echo "$STAGED_FILES" | grep -Fxq "$f"; then
+      TO_REVERT+=("$f")
+    fi
+  done <<< "$CHANGED_AFTER"
+
+  if [ ${#TO_REVERT[@]} -gt 0 ]; then
+    echo "♻️  Reverting non-staged changes made by formatter:"
+    printf '%s\n' "${TO_REVERT[@]}"
+    git restore --worktree -- "${TO_REVERT[@]}"
+  fi
+fi
+
+# Check if Spotless made changes only among staged files
+if ! git diff --quiet -- $STAGED_FILES; then
+    echo "⚠️  Spotless made formatting changes. Please review and stage them:"
+    git diff --name-only -- $STAGED_FILES
+    echo ""
+    echo "Run: git add . && git commit"
+    exit 1
+fi
+
+# Skip Checkstyle here to avoid scanning unrelated files; enforced in pre-push/CI
+
+echo "✅ Pre-commit checks passed!"
+exit 0

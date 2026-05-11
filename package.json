@@ -1,0 +1,22 @@
+{
+  "author": "",
+  "description": "node env for participant-agent playwright tests",
+  "devDependencies": {
+    "@playwright/test": "^1.53.2",
+    "@types/node": "^24.0.10"
+  },
+  "keywords": [
+    "playwright",
+    "testing",
+    "api"
+  ],
+  "main": "index.js",
+  "name": "participant-agent",
+  "scripts": {
+    "lint": "eslint tests/**/*.ts",
+    "lint:fix": "eslint tests/**/*.ts --fix",
+    "test": "playwright test",
+    "test:headed": "playwright test --headed"
+  },
+  "version": "1.0.0"
+}
